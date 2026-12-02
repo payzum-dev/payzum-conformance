@@ -74,10 +74,26 @@ else
   echo "== ruby: skipped"
 fi
 
-mapfile -t FILES < reports/index.txt
+# Drop empty or invalid reports: a runtime that is not installed here is a skip,
+# not a failure — but CONFORMANCE_EXPECT can demand one.
+VALID=()
+while read -r report; do
+  [ -s "reports/$report" ] || { echo "   (no report from $report)"; continue; }
+  node -e "JSON.parse(require('fs').readFileSync('reports/$report','utf8'))" 2>/dev/null \
+    || { echo "   (invalid report from $report)"; continue; }
+  VALID+=("reports/$report")
+done < reports/index.txt
+
+if [ -n "${CONFORMANCE_EXPECT:-}" ]; then
+  for want in ${CONFORMANCE_EXPECT//,/ }; do
+    [ -f "reports/$want.json" ] || { echo "FAIL expected a report from $want"; exit 1; }
+  done
+fi
+
+mapfile -t FILES < <(printf '%s\n' "${VALID[@]:-}")
 if [ "${#FILES[@]}" -eq 0 ]; then
   echo "no runner produced a report" >&2
   exit 1
 fi
 
-node compare.mjs "${FILES[@]/#/reports/}"
+node compare.mjs "${FILES[@]}"

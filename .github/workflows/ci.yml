@@ -194,6 +194,11 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install the PHP SDK dependencies
+        if: matrix.setup == 'php'
+        working-directory: sdks/payzum-php
+        run: composer install --prefer-dist --no-progress --no-interaction
+
       - name: Run the runner
         env:
           CONFORMANCE_URL: https://localhost:8443

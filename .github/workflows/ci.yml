@@ -1,0 +1,215 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harness:
+    name: syntax and self-check
+    runs-on: ubuntu-latest
+    env:
+      CONFORMANCE_CONTROL_TOKEN: test-token
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: '22'
+
+      - name: Syntax check
+        run: |
+          node --check server/server.mjs
+          node --check compare.mjs
+          node --check server/scenarios.mjs
+          bash -n run-all.sh
+          bash -n certs/gen.sh
+
+      - name: Start the server with a control token
+        run: |
+          ./certs/gen.sh
+          node server/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 1 50); do
+            curl -sS --cacert certs/ca.crt https://localhost:8443/v1/status >/dev/null 2>&1 && exit 0
+            sleep 0.2
+          done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+
+      - name: Control plane accepts the token
+        run: |
+          curl -sSf --cacert certs/ca.crt \
+            -H "x-conformance-token: $CONFORMANCE_CONTROL_TOKEN" \
+            -X POST https://localhost:8443/__reset -d '{}' >/dev/null
+
+      - name: Control plane rejects a missing token
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' --cacert certs/ca.crt \
+            -X POST https://localhost:8443/__reset -d '{}')
+          test "$status" = "401" || { echo "expected 401 without the token, got $status"; exit 1; }
+
+      - name: Delivery target is restricted to loopback
+        run: |
+          body=$(curl -sS --cacert certs/ca.crt \
+            -H "x-conformance-token: $CONFORMANCE_CONTROL_TOKEN" \
+            -X POST https://localhost:8443/__deliver-ipn \
+            -d '{"url":"http://169.254.169.254/latest/meta-data/","scheme":"payment_ipn"}')
+          echo "$body"
+          echo "$body" | grep -q 'must be loopback' || { echo "SSRF guard missing"; exit 1; }
+
+      - name: A malformed control body is a 400, not a crash
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' --cacert certs/ca.crt \
+            -H "x-conformance-token: $CONFORMANCE_CONTROL_TOKEN" \
+            -X POST https://localhost:8443/__sign-ipn -d '{bad')
+          test "$status" = "400" || { echo "expected 400, got $status"; exit 1; }
+          curl -sSf --cacert certs/ca.crt https://localhost:8443/v1/status >/dev/null
+
+  conformance:
+    name: PHP and Go runners, compared
+    runs-on: ubuntu-latest
+    env:
+      # Every runner must report; a skipped runtime is a failure in CI.
+      CONFORMANCE_EXPECT: php,go
+    steps:
+      - name: Check out the harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: sdks/payzum-conformance
+          persist-credentials: false
+
+      - name: Check out the PHP SDK
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: payzum-dev/payzum-php
+          path: sdks/payzum-php
+          persist-credentials: false
+
+      - name: Check out the Go SDK
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: payzum-dev/payzum-go
+          path: sdks/payzum-go
+          persist-credentials: false
+
+      - name: Check out the shared vectors
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: payzum-dev/payzum-openapi
+          path: sdks/payzum-openapi
+          persist-credentials: false
+
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: '22'
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.1'
+          extensions: curl
+          tools: composer
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
+          cache-dependency-path: sdks/payzum-conformance/runners/go/go.mod
+
+      - name: Install the PHP SDK autoloader
+        working-directory: sdks/payzum-php
+        run: composer install --no-dev --no-interaction --no-progress
+
+      - name: Run every runner and compare
+        working-directory: sdks/payzum-conformance
+        run: ./run-all.sh
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: conformance-reports
+          path: sdks/payzum-conformance/reports/
+          retention-days: 14
+
+  runners:
+    name: run ${{ matrix.sdk }} and compare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: php
+            setup: php
+          - sdk: go
+            setup: go
+          - sdk: ruby
+            setup: ruby
+    steps:
+      - name: Check out the harness
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        with:
+          path: sdks/payzum-conformance
+          persist-credentials: false
+
+      - name: Check out the SDK under test
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        with:
+          repository: payzum-dev/${{ matrix.sdk == 'php' && 'payzum-php' || matrix.sdk == 'go' && 'payzum-go' || 'payzum-ruby' }}
+          path: sdks/${{ matrix.sdk == 'php' && 'payzum-php' || matrix.sdk == 'go' && 'payzum-go' || 'payzum-ruby' }}
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        if: matrix.setup == 'php'
+        with:
+          php-version: '8.4'
+          extensions: curl
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        if: matrix.setup == 'go'
+        with:
+          go-version: stable
+
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        if: matrix.setup == 'ruby'
+        with:
+          ruby-version: '3.3'
+
+      - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: '22'
+
+      - name: Run the runner
+        env:
+          CONFORMANCE_URL: https://localhost:8443
+          CONFORMANCE_CA: ${{ github.workspace }}/sdks/payzum-conformance/certs/ca.crt
+          CONFORMANCE_SDKS_ROOT: ${{ github.workspace }}/sdks
+        run: |
+          cd sdks/payzum-conformance
+          ./certs/gen.sh
+          node server/server.mjs &
+          for _ in $(seq 1 50); do
+            curl -sS --cacert "$CONFORMANCE_CA" "$CONFORMANCE_URL/v1/status" >/dev/null 2>&1 && break
+            sleep 0.2
+          done
+          case "${{ matrix.sdk }}" in
+            php)  php -d "curl.cainfo=$CONFORMANCE_CA" runners/php/run.php > "$RUNNER_TEMP/report.json" ;;
+            go)   ( cd runners/go && go run . > "$RUNNER_TEMP/report.json" ) ;;
+            ruby) ruby runners/ruby/run.rb > "$RUNNER_TEMP/report.json" ;;
+          esac
+          node compare.mjs "$RUNNER_TEMP/report.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: report-${{ matrix.sdk }}
+          path: ${{ runner.temp }}/report.json
+          retention-days: 5

@@ -41,6 +41,20 @@ services:
       - ../:/sdks:ro
     entrypoint: ["php", "-d", "curl.cainfo=/sdks/payzum-conformance/certs/ca.crt", "runners/php/run.php"]
 
+  ruby-runner:
+    image: ruby:3.3-slim
+    working_dir: /sdks/payzum-conformance
+    depends_on:
+      conformance:
+        condition: service_healthy
+    environment:
+      CONFORMANCE_URL: https://conformance:8443
+      CONFORMANCE_CA: /sdks/payzum-conformance/certs/ca.crt
+      CONFORMANCE_SDKS_ROOT: /sdks
+    volumes:
+      - ../:/sdks:ro
+    command: ["ruby", "runners/ruby/run.rb"]
+
   go-runner:
     image: golang:1.24
     working_dir: /sdks/payzum-conformance/runners/go

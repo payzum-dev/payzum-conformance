@@ -90,7 +90,15 @@ export const SCENARIOS = {
   // With a key it may retry, but only after the ~60 s consistency window.
   create_500_with_key: [
     { status: 500, body: { statusCode: 500, code: 'INTERNAL_ERROR', message: 'boom' } },
-    { status: 201, body: { payment_id: 'pzi_conf_key_0001', payment_status: 'waiting', pay_currency: null } },
+    {
+      status: 201,
+      body: {
+        payment_id: 'pzi_conf_key_0001',
+        payment_status: 'waiting',
+        pay_currency: null,
+        invoice_url: 'https://checkout.example/pzi_conf_key_0001',
+      },
+    },
   ],
 
   // The API replayed an earlier idempotent request.

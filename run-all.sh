@@ -57,6 +57,23 @@ else
   echo "== go: skipped (go not installed)"
 fi
 
+if command -v ruby >/dev/null 2>&1; then
+  echo "== ruby"
+  CONFORMANCE_SDKS_ROOT="$(cd .. && pwd)" ruby runners/ruby/run.rb > reports/ruby.json 2> reports/ruby.err || true
+  echo ruby.json >> reports/index.txt
+elif command -v docker >/dev/null 2>&1; then
+  echo "== ruby (docker)"
+  # The harness binds loopback, so the runner shares the host network.
+  docker run --rm --network host -v "$(cd .. && pwd)":/sdks -w /sdks/payzum-conformance \
+    -e CONFORMANCE_URL="${CONFORMANCE_URL}" \
+    -e CONFORMANCE_CA=/sdks/payzum-conformance/certs/ca.crt \
+    -e CONFORMANCE_SDKS_ROOT=/sdks \
+    ruby:3.3-slim ruby runners/ruby/run.rb > reports/ruby.json 2> reports/ruby.err || true
+  echo ruby.json >> reports/index.txt
+else
+  echo "== ruby: skipped"
+fi
+
 mapfile -t FILES < reports/index.txt
 if [ "${#FILES[@]}" -eq 0 ]; then
   echo "no runner produced a report" >&2

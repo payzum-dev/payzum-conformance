@@ -10,7 +10,10 @@ declare(strict_types=1);
  * Prints a JSON report on stdout so `compare.mjs` can diff languages.
  */
 
-require __DIR__ . '/../../../payzum-php/vendor/autoload.php';
+// The runner must work from the harness checkout and from an SDK checkout, so
+// the sibling location comes from the environment when it is set.
+$sdkRoot = getenv('CONFORMANCE_SDKS_ROOT') ?: __DIR__ . '/../../..';
+require $sdkRoot . '/payzum-php/vendor/autoload.php';
 
 use Payzum\Client;
 use Payzum\Config;

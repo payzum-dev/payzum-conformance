@@ -1,0 +1,10 @@
+# Generated test certificates.
+#
+# Only ca.crt and server.crt are meant to be shared. The private keys are
+# regenerated with `certs/gen.sh --force` and never need to be in version
+# control: the CA is constrained to localhost, so any copy is interchangeable.
+ca.key
+server.key
+*.csr
+*.ext
+*.srl

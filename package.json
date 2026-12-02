@@ -1,0 +1,16 @@
+{
+  "name": "payzum-conformance",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cross-language conformance harness for the official Payzum SDKs",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "server": "node server/server.mjs",
+    "run": "./run-all.sh",
+    "compare": "node compare.mjs"
+  }
+}

@@ -1,0 +1,58 @@
+name: payzum-conformance
+
+# The runners reach the server over the compose network, so the server has to
+# listen on the container's interfaces. That is only allowed with a control
+# token (server.mjs refuses otherwise); the published port stays on host
+# loopback, so nothing outside this machine can reach the control plane.
+x-control-token: &control-token
+  CONFORMANCE_CONTROL_TOKEN: ${CONFORMANCE_CONTROL_TOKEN:-compose-local-only}
+
+services:
+  conformance:
+    image: node:22-alpine
+    working_dir: /work
+    command: ["node", "server/server.mjs"]
+    environment:
+      <<: *control-token
+      CONFORMANCE_PORT: "8443"
+      CONFORMANCE_HOST: "0.0.0.0"
+    volumes:
+      - ./:/work:ro
+    ports:
+      - "127.0.0.1:8443:8443"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('https').get({host:'localhost',port:8443,path:'/v1/status',ca:require('fs').readFileSync('/work/certs/ca.crt')},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  php-runner:
+    image: php:8.4-cli
+    working_dir: /sdks/payzum-conformance
+    depends_on:
+      conformance:
+        condition: service_healthy
+    environment:
+      <<: *control-token
+      CONFORMANCE_URL: https://conformance:8443
+      CONFORMANCE_CA: /sdks/payzum-conformance/certs/ca.crt
+      CURL_CA_BUNDLE: /sdks/payzum-conformance/certs/ca.crt
+    volumes:
+      - ../:/sdks:ro
+    entrypoint: ["php", "-d", "curl.cainfo=/sdks/payzum-conformance/certs/ca.crt", "runners/php/run.php"]
+
+  go-runner:
+    image: golang:1.24
+    working_dir: /sdks/payzum-conformance/runners/go
+    depends_on:
+      conformance:
+        condition: service_healthy
+    environment:
+      <<: *control-token
+      CONFORMANCE_URL: https://conformance:8443
+      CONFORMANCE_CA: /sdks/payzum-conformance/certs/ca.crt
+      CONFORMANCE_SDKS_ROOT: /sdks
+      CGO_ENABLED: "0"
+    volumes:
+      - ../:/sdks
+    command: ["go", "run", "."]

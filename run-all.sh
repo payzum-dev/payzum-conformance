@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Run every conformance runner that is installed locally and compare them.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+export CONFORMANCE_CA="$PWD/certs/ca.crt"
+export CURL_CA_BUNDLE="$PWD/certs/ca.crt"
+export NODE_EXTRA_CA_CERTS="$PWD/certs/ca.crt"
+export SSL_CERT_FILE="$PWD/certs/ca.crt"
+export CONFORMANCE_URL="${CONFORMANCE_URL:-https://localhost:8443}"
+CONFORMANCE_SDKS_ROOT="${CONFORMANCE_SDKS_ROOT:-$(cd .. && pwd)}"
+export CONFORMANCE_SDKS_ROOT
+
+# Regenerates only when a file (typically the gitignored server.key) is missing.
+./certs/gen.sh
+
+mkdir -p reports
+: > reports/index.txt
+
+WORKDIR="$(mktemp -d)"
+node server/server.mjs > reports/server.log 2>&1 &
+SERVER_PID=$!
+trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -rf "$WORKDIR"' EXIT
+
+ready=0
+for _ in $(seq 1 50); do
+  if curl -sS --cacert "$CONFORMANCE_CA" "$CONFORMANCE_URL/v1/status" >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
+  sleep 0.2
+done
+if [ "$ready" -ne 1 ]; then
+  echo "conformance server did not come up; see reports/server.log" >&2
+  exit 1
+fi
+
+# A failing runner still writes a report: compare.mjs decides the verdict, so a
+# runner's own exit status is deliberately not fatal here.
+run() {
+  local name="$1"; shift
+  if command -v "$1" >/dev/null 2>&1; then
+    echo "== $name"
+    "$@" > "reports/$name.json" 2> "reports/$name.err" || true
+    echo "$name.json" >> reports/index.txt
+  else
+    echo "== $name: skipped ($1 not installed)"
+  fi
+}
+
+run php php -d "curl.cainfo=$CONFORMANCE_CA" runners/php/run.php
+
+if command -v go >/dev/null 2>&1; then
+  ( cd runners/go && go build -o "$WORKDIR/payzum-conformance-go" . )
+  run go "$WORKDIR/payzum-conformance-go"
+else
+  echo "== go: skipped (go not installed)"
+fi
+
+mapfile -t FILES < reports/index.txt
+if [ "${#FILES[@]}" -eq 0 ]; then
+  echo "no runner produced a report" >&2
+  exit 1
+fi
+
+node compare.mjs "${FILES[@]/#/reports/}"

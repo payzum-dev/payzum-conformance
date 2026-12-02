@@ -1,0 +1,4 @@
+# generated
+reports/
+node_modules/
+*.log

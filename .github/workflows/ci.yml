@@ -20,7 +20,7 @@ jobs:
     env:
       CONFORMANCE_CONTROL_TOKEN: test-token
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -83,27 +83,27 @@ jobs:
       CONFORMANCE_EXPECT: php,go
     steps:
       - name: Check out the harness
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: sdks/payzum-conformance
           persist-credentials: false
 
       - name: Check out the PHP SDK
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: payzum-dev/payzum-php
           path: sdks/payzum-php
           persist-credentials: false
 
       - name: Check out the Go SDK
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: payzum-dev/payzum-go
           path: sdks/payzum-go
           persist-credentials: false
 
       - name: Check out the shared vectors
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: payzum-dev/payzum-openapi
           path: sdks/payzum-openapi
@@ -155,20 +155,20 @@ jobs:
             setup: ruby
     steps:
       - name: Check out the harness
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.3.0
         with:
           path: sdks/payzum-conformance
           persist-credentials: false
 
       - name: Check out the SDK under test
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4.3.0
         with:
           repository: payzum-dev/${{ matrix.sdk == 'php' && 'payzum-php' || matrix.sdk == 'go' && 'payzum-go' || 'payzum-ruby' }}
           path: sdks/${{ matrix.sdk == 'php' && 'payzum-php' || matrix.sdk == 'go' && 'payzum-go' || 'payzum-ruby' }}
           persist-credentials: false
 
       - name: Check out the shared vectors
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: payzum-dev/payzum-openapi
           path: sdks/payzum-openapi

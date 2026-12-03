@@ -74,6 +74,27 @@ else
   echo "== ruby: skipped"
 fi
 
+if command -v dotnet >/dev/null 2>&1; then
+  echo "== csharp"
+  CONFORMANCE_SDKS_ROOT="$(cd .. && pwd)" CONFORMANCE_CA="$CONFORMANCE_CA" CONFORMANCE_URL="$CONFORMANCE_URL" \
+    dotnet run --project runners/csharp/runner.csproj -c Release --no-build \
+    > reports/csharp.json 2> reports/csharp.err || true
+  echo csharp.json >> reports/index.txt
+elif command -v docker >/dev/null 2>&1; then
+  echo "== csharp (docker)"
+  docker run --rm --network host -v "$(cd .. && pwd)":/sdks -w /sdks/payzum-conformance/runners/csharp \
+    -e CONFORMANCE_URL="${CONFORMANCE_URL}" \
+    -e CONFORMANCE_CA=/sdks/payzum-conformance/certs/ca.crt \
+    -e CONFORMANCE_SDKS_ROOT=/sdks \
+    -e DOTNET_CLI_TELEMETRY_OPTOUT=1 -e DOTNET_NOLOGO=1 \
+    mcr.microsoft.com/dotnet/sdk:8.0 \
+    bash -lc "dotnet build -c Release -p:EnableSourceLink=false >/dev/null && dotnet run -c Release --no-build" \
+    > reports/csharp.json 2> reports/csharp.err || true
+  echo csharp.json >> reports/index.txt
+else
+  echo "== csharp: skipped"
+fi
+
 # Drop empty or invalid reports: a runtime that is not installed here is a skip,
 # not a failure — but CONFORMANCE_EXPECT can demand one.
 VALID=()

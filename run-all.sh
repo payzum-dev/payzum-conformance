@@ -57,7 +57,9 @@ else
   echo "== go: skipped (go not installed)"
 fi
 
-if command -v ruby >/dev/null 2>&1; then
+if [ ! -d ../payzum-ruby ]; then
+  echo "== ruby: skipped (sdks/payzum-ruby is not checked out)"
+elif command -v ruby >/dev/null 2>&1; then
   echo "== ruby"
   CONFORMANCE_SDKS_ROOT="$(cd .. && pwd)" ruby runners/ruby/run.rb > reports/ruby.json 2> reports/ruby.err || true
   echo ruby.json >> reports/index.txt
@@ -74,7 +76,9 @@ else
   echo "== ruby: skipped"
 fi
 
-if command -v dotnet >/dev/null 2>&1; then
+if [ ! -d ../payzum-dotnet ]; then
+  echo "== csharp: skipped (sdks/payzum-dotnet is not checked out)"
+elif command -v dotnet >/dev/null 2>&1; then
   echo "== csharp"
   CONFORMANCE_SDKS_ROOT="$(cd .. && pwd)" CONFORMANCE_CA="$CONFORMANCE_CA" CONFORMANCE_URL="$CONFORMANCE_URL" \
     dotnet run --project runners/csharp/runner.csproj -c Release --no-build \
@@ -95,7 +99,9 @@ else
   echo "== csharp: skipped"
 fi
 
-if command -v mvn >/dev/null 2>&1; then
+if [ ! -d ../payzum-java ]; then
+  echo "== java: skipped (sdks/payzum-java is not checked out)"
+elif command -v mvn >/dev/null 2>&1; then
   echo "== java"
   ( cd ../payzum-java && mvn -q -Dmaven.repo.local="${MAVEN_REPO:-$HOME/.m2/repository}" install -DskipTests >/dev/null )
   ( cd runners/java && CONFORMANCE_REPORT="$(cd ../.. && pwd)/reports/java.json" \
@@ -132,7 +138,9 @@ else
   echo "== java: skipped"
 fi
 
-if command -v dart >/dev/null 2>&1; then
+if [ ! -d ../payzum-dart ]; then
+  echo "== dart: skipped (sdks/payzum-dart is not checked out)"
+elif command -v dart >/dev/null 2>&1; then
   echo "== dart"
   ( cd runners/dart && CONFORMANCE_REPORT="$(cd ../.. && pwd)/reports/dart.json" \
       dart run bin/conformance.dart >/dev/null 2> "$(cd ../.. && pwd)/reports/dart.err" ) || true

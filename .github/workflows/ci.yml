@@ -162,6 +162,9 @@ jobs:
           - sdk: java
             repo: payzum-java
             setup: java
+          - sdk: dart
+            repo: payzum-dart
+            setup: dart
     steps:
       - name: Check out the harness
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
@@ -206,6 +209,11 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - uses: dart-lang/setup-dart@e630b99d28a3b71860378cafdc2a067c71107f94 # v1.7.2
+        if: matrix.setup == 'dart'
+        with:
+          sdk: stable
+
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
         with:
           node-version: '22'
@@ -232,10 +240,17 @@ jobs:
             php)  php -d "curl.cainfo=$CONFORMANCE_CA" runners/php/run.php > "$RUNNER_TEMP/report.json" ;;
             go)   ( cd runners/go && go run . > "$RUNNER_TEMP/report.json" ) ;;
             ruby) ruby runners/ruby/run.rb > "$RUNNER_TEMP/report.json" ;;
+            dart)
+              ( cd runners/dart && dart pub get >/dev/null &&
+                CONFORMANCE_REPORT="$RUNNER_TEMP/report.json" dart run bin/conformance.dart >/dev/null )
+              ;;
             java)
               ( cd ../payzum-java && mvn -q --batch-mode install -DskipTests )
-              ( cd runners/java && mvn -q --batch-mode compile exec:java >/dev/null )
-              cp ../../reports/java.json "$RUNNER_TEMP/report.json"
+              ( cd runners/java && \
+                CONFORMANCE_REPORT="$RUNNER_TEMP/report.json" \
+                CONFORMANCE_CA="$CONFORMANCE_CA" \
+                CONFORMANCE_SDKS_ROOT="$CONFORMANCE_SDKS_ROOT" \
+                mvn -q --batch-mode compile exec:java >/dev/null )
               ;;
           esac
           node compare.mjs "$RUNNER_TEMP/report.json"

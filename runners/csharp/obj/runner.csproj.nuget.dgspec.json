@@ -67,7 +67,7 @@
       }
     },
     "/sdks/payzum-dotnet/src/Payzum/Payzum.csproj": {
-      "version": "1.0.0",
+      "version": "0.1.0",
       "restore": {
         "projectUniqueName": "/sdks/payzum-dotnet/src/Payzum/Payzum.csproj",
         "projectName": "Payzum",

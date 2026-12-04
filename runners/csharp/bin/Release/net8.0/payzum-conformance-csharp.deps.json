@@ -8,17 +8,17 @@
     ".NETCoreApp,Version=v8.0": {
       "payzum-conformance-csharp/1.0.0": {
         "dependencies": {
-          "Payzum": "1.0.0"
+          "Payzum": "0.1.0"
         },
         "runtime": {
           "payzum-conformance-csharp.dll": {}
         }
       },
-      "Payzum/1.0.0": {
+      "Payzum/0.1.0": {
         "runtime": {
           "Payzum.dll": {
-            "assemblyVersion": "1.0.0",
-            "fileVersion": "1.0.0.0"
+            "assemblyVersion": "0.1.0",
+            "fileVersion": "0.1.0.0"
           }
         }
       }
@@ -30,7 +30,7 @@
       "serviceable": false,
       "sha512": ""
     },
-    "Payzum/1.0.0": {
+    "Payzum/0.1.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

@@ -95,6 +95,43 @@ else
   echo "== csharp: skipped"
 fi
 
+if command -v mvn >/dev/null 2>&1; then
+  echo "== java"
+  ( cd ../payzum-java && mvn -q -Dmaven.repo.local="${MAVEN_REPO:-$HOME/.m2/repository}" install -DskipTests >/dev/null )
+  ( cd runners/java && CONFORMANCE_REPORT="$(cd ../.. && pwd)/reports/java.json" \
+      mvn -q -Dmaven.repo.local="${MAVEN_REPO:-$HOME/.m2/repository}" compile exec:java \
+      >/dev/null 2> "$(cd ../.. && pwd)/reports/java.err" ) || true
+  echo java.json >> reports/index.txt
+elif command -v docker >/dev/null 2>&1; then
+  echo "== java (docker)"
+  # A bind-mounted cache the current user owns: a named volume is created as
+  # root and Maven cannot write its own metadata into it.
+  M2_CACHE="${M2_CACHE:-${TMPDIR:-/tmp}/pz-m2}"
+  mkdir -p "$M2_CACHE/home"
+  docker run --rm -v "$M2_CACHE":/m2 alpine chown -R "$(id -u):$(id -g)" /m2 >/dev/null 2>&1 || true
+
+  # The runner reads the SDK through the local Maven repository, so the checkout
+  # beside the harness is installed first.
+  docker run --rm -u "$(id -u):$(id -g)" -e HOME=/m2/home -v "$(cd .. && pwd)":/sdks -v "$M2_CACHE":/m2 \
+    -w /sdks/payzum-java maven:3.9-eclipse-temurin-21 \
+    mvn -q -Dmaven.repo.local=/m2 install -DskipTests >/dev/null 2>&1 || true
+  # HOME lives inside the writable cache, otherwise Maven writes a warning to
+  # stdout and the JSON report cannot be parsed.
+  docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/m2/home \
+    -v "$(cd .. && pwd)":/sdks -v "$M2_CACHE":/m2 \
+    -w /sdks/payzum-conformance/runners/java \
+    -e CONFORMANCE_URL="${CONFORMANCE_URL}" \
+    -e CONFORMANCE_CA=/sdks/payzum-conformance/certs/ca.crt \
+    -e CONFORMANCE_SDKS_ROOT=/sdks \
+    -e CONFORMANCE_REPORT=/sdks/payzum-conformance/reports/java.json \
+    maven:3.9-eclipse-temurin-21 \
+    mvn -q -Dmaven.repo.local=/m2 compile exec:java \
+    >/dev/null 2> reports/java.err || true
+  echo java.json >> reports/index.txt
+else
+  echo "== java: skipped"
+fi
+
 # Drop empty or invalid reports: a runtime that is not installed here is a skip,
 # not a failure — but CONFORMANCE_EXPECT can demand one.
 VALID=()

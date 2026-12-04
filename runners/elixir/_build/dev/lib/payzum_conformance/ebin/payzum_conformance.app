@@ -1,0 +1,9 @@
+{application,payzum_conformance,
+             [{config_mtime,1796373669},
+              {optional_applications,[]},
+              {applications,[kernel,stdlib,elixir,logger,inets,ssl,crypto,
+                             payzum]},
+              {description,"payzum_conformance"},
+              {modules,[]},
+              {registered,[]},
+              {vsn,"0.1.0"}]}.

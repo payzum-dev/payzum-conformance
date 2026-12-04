@@ -165,6 +165,32 @@ else
   echo "== dart: skipped"
 fi
 
+if [ ! -d ../payzum-elixir ]; then
+  echo "== elixir: skipped (sdks/payzum-elixir is not checked out)"
+elif command -v mix >/dev/null 2>&1; then
+  echo "== elixir"
+  ( cd runners/elixir && CONFORMANCE_REPORT="$(cd ../.. && pwd)/reports/elixir.json" \
+      mix run bin/conformance.exs >/dev/null 2> "$(cd ../.. && pwd)/reports/elixir.err" ) || true
+  echo elixir.json >> reports/index.txt
+elif command -v docker >/dev/null 2>&1; then
+  echo "== elixir (docker)"
+  HEX_CACHE_DIR="${HEX_CACHE_DIR:-${TMPDIR:-/tmp}/pz-hex}"
+  mkdir -p "$HEX_CACHE_DIR/.hex" "$HEX_CACHE_DIR/.mix"
+  docker run --rm -v "$HEX_CACHE_DIR":/h alpine chown -R "$(id -u):$(id -g)" /h >/dev/null 2>&1 || true
+  docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/h -e HEX_HOME=/h/.hex -e MIX_HOME=/h/.mix \
+    -v "$(cd .. && pwd)":/sdks -v "$HEX_CACHE_DIR":/h \
+    -w /sdks/payzum-conformance/runners/elixir \
+    -e CONFORMANCE_URL="${CONFORMANCE_URL}" \
+    -e CONFORMANCE_CA=/sdks/payzum-conformance/certs/ca.crt \
+    -e CONFORMANCE_SDKS_ROOT=/sdks \
+    -e CONFORMANCE_REPORT=/sdks/payzum-conformance/reports/elixir.json \
+    elixir:1.17 bash -lc "mix deps.get >/dev/null 2>&1; mix run bin/conformance.exs" \
+    >/dev/null 2> reports/elixir.err || true
+  echo elixir.json >> reports/index.txt
+else
+  echo "== elixir: skipped"
+fi
+
 # Drop empty or invalid reports: a runtime that is not installed here is a skip,
 # not a failure — but CONFORMANCE_EXPECT can demand one.
 VALID=()

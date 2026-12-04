@@ -132,6 +132,31 @@ else
   echo "== java: skipped"
 fi
 
+if command -v dart >/dev/null 2>&1; then
+  echo "== dart"
+  ( cd runners/dart && CONFORMANCE_REPORT="$(cd ../.. && pwd)/reports/dart.json" \
+      dart run bin/conformance.dart >/dev/null 2> "$(cd ../.. && pwd)/reports/dart.err" ) || true
+  echo dart.json >> reports/index.txt
+elif command -v docker >/dev/null 2>&1; then
+  echo "== dart (docker)"
+  # Dart links BoringSSL, which refuses the harness CA's name constraints, so the
+  # runner pins the server certificate instead of the CA.
+  PUB_CACHE_DIR="${PUB_CACHE_DIR:-${TMPDIR:-/tmp}/pz-pub}"
+  mkdir -p "$PUB_CACHE_DIR/home"
+  docker run --rm -v "$PUB_CACHE_DIR":/pub alpine chown -R "$(id -u):$(id -g)" /pub >/dev/null 2>&1 || true
+  docker run --rm --network host -u "$(id -u):$(id -g)" -e HOME=/pub/home -e PUB_CACHE=/pub \
+    -v "$(cd .. && pwd)":/sdks -v "$PUB_CACHE_DIR":/pub \
+    -w /sdks/payzum-conformance/runners/dart \
+    -e CONFORMANCE_URL="${CONFORMANCE_URL}" \
+    -e CONFORMANCE_SDKS_ROOT=/sdks \
+    -e CONFORMANCE_REPORT=/sdks/payzum-conformance/reports/dart.json \
+    dart:stable sh -c "dart pub get >/dev/null 2>&1; dart run bin/conformance.dart" \
+    >/dev/null 2> reports/dart.err || true
+  echo dart.json >> reports/index.txt
+else
+  echo "== dart: skipped"
+fi
+
 # Drop empty or invalid reports: a runtime that is not installed here is a skip,
 # not a failure — but CONFORMANCE_EXPECT can demand one.
 VALID=()

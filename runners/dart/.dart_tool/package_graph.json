@@ -1,0 +1,28 @@
+{
+  "roots": [
+    "payzum_conformance"
+  ],
+  "packages": [
+    {
+      "name": "payzum_conformance",
+      "version": "0.1.0",
+      "dependencies": [
+        "payzum"
+      ],
+      "devDependencies": []
+    },
+    {
+      "name": "payzum",
+      "version": "0.1.0",
+      "dependencies": [
+        "crypto"
+      ]
+    },
+    {
+      "name": "crypto",
+      "version": "3.0.8",
+      "dependencies": []
+    }
+  ],
+  "configVersion": 1
+}

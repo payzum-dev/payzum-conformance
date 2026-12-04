@@ -1,0 +1,26 @@
+{
+  "configVersion": 2,
+  "packages": [
+    {
+      "name": "crypto",
+      "rootUri": "file:///pub/hosted/pub.dev/crypto-3.0.8",
+      "packageUri": "lib/",
+      "languageVersion": "3.4"
+    },
+    {
+      "name": "payzum",
+      "rootUri": "../../../../payzum-dart",
+      "packageUri": "lib/",
+      "languageVersion": "3.0"
+    },
+    {
+      "name": "payzum_conformance",
+      "rootUri": "../",
+      "packageUri": "lib/",
+      "languageVersion": "3.0"
+    }
+  ],
+  "generator": "pub",
+  "generatorVersion": "3.14.2",
+  "pubCache": "file:///pub"
+}

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("payzum-conformance-csharp")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5a1b848e1b66907c88640b1a25e98d4f14ef36ce")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1ee767ae0373cf5a8ce0a89b81fec357c1cc411c")]
 [assembly: System.Reflection.AssemblyProductAttribute("payzum-conformance-csharp")]
 [assembly: System.Reflection.AssemblyTitleAttribute("payzum-conformance-csharp")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

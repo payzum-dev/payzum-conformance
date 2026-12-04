@@ -2,3 +2,10 @@
 reports/
 node_modules/
 *.log
+
+# build output from the runners
+runners/csharp/bin/
+runners/csharp/obj/
+runners/java/target/
+runners/dart/.dart_tool/
+runners/dart/pubspec.lock

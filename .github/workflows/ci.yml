@@ -146,14 +146,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # `repo` is explicit rather than derived from `sdk`: the ternary that
+        # used to do it silently checked out payzum-ruby for java, and the job
+        # failed on a missing directory.
         include:
           - sdk: php
+            repo: payzum-php
             setup: php
           - sdk: go
+            repo: payzum-go
             setup: go
           - sdk: ruby
+            repo: payzum-ruby
             setup: ruby
           - sdk: java
+            repo: payzum-java
             setup: java
     steps:
       - name: Check out the harness
@@ -165,8 +172,8 @@ jobs:
       - name: Check out the SDK under test
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
         with:
-          repository: payzum-dev/${{ matrix.sdk == 'php' && 'payzum-php' || matrix.sdk == 'go' && 'payzum-go' || 'payzum-ruby' }}
-          path: sdks/${{ matrix.sdk == 'php' && 'payzum-php' || matrix.sdk == 'go' && 'payzum-go' || 'payzum-ruby' }}
+          repository: payzum-dev/${{ matrix.repo }}
+          path: sdks/${{ matrix.repo }}
           persist-credentials: false
 
       - name: Check out the shared vectors
@@ -228,6 +235,7 @@ jobs:
             java)
               ( cd ../payzum-java && mvn -q --batch-mode install -DskipTests )
               ( cd runners/java && mvn -q --batch-mode compile exec:java >/dev/null )
+              cp ../../reports/java.json "$RUNNER_TEMP/report.json"
               ;;
           esac
           node compare.mjs "$RUNNER_TEMP/report.json"
